@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Reminders</title>
+<style>
+:root{
+  --bg:#F0F2F7;--surface:#fff;--surface2:#F7F8FB;--border:#E4E7F0;
+  --ink:#1A1F36;--ink2:#5A627A;--ink3:#9099B0;
+  --green:#2EB87A;--green-light:#E8F7F0;
+  --red:#E0544A;--red-light:#FEE8E7;
+  --amber:#F0A030;--amber-light:#FEF4E7;
+  --header:#1A1F36;--radius:14px;
+}
+@media(prefers-color-scheme:dark){
+  :root{--bg:#111318;--surface:#1C2030;--surface2:#242840;--border:#2E3450;
+  --ink:#F0F2FF;--ink2:#A0ADCC;--ink3:#606880;--green-light:#1A3028;--red-light:#3A1E1C;--header:#0E1020;}
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Inter,-apple-system,sans-serif;background:var(--bg);min-height:100vh;display:flex;justify-content:center;padding:20px 12px 100px}
+.app{width:100%;max-width:480px;background:var(--surface);border-radius:20px;box-shadow:0 4px 32px rgba(0,0,0,.10);overflow:hidden}
+
+/* HEADER */
+.header{background:var(--header);padding:20px 20px 14px}
+.header-row{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
+.header-label{font-size:11px;font-weight:600;color:#7C8FC9;letter-spacing:.08em;text-transform:uppercase}
+.header-date{font-size:19px;font-weight:700;color:#fff}
+.hdr-btns{display:flex;gap:8px}
+.hdr-btn{background:rgba(255,255,255,.1);border:none;color:#fff;width:32px;height:32px;border-radius:8px;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.notif-bar{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.07);border-radius:10px;padding:8px 11px}
+.notif-text{font-size:12px;color:#A0ADCC;flex:1}
+.notif-btn{font-size:11px;font-weight:700;color:#fff;background:var(--green);border:none;border-radius:6px;padding:4px 10px;cursor:pointer;white-space:nowrap}
+.notif-btn.off{background:var(--ink3);cursor:default}
+
+/* VOICE PANEL */
+.voice-panel *{pointer-events:none}
+.voice-panel{background:rgba(255,255,255,.06);border-radius:12px;padding:10px 12px;margin-top:10px;display:flex;align-items:center;gap:10px;cursor:pointer;transition:background .15s;border:1.5px solid transparent}
+.voice-panel:hover{background:rgba(255,255,255,.1)}
+.voice-panel.listening{border-color:var(--green);background:rgba(46,184,122,.12)}
+.voice-panel.listening .mic-ring{animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(46,184,122,.5)}50%{box-shadow:0 0 0 8px rgba(46,184,122,0)}}
+.mic-ring{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.voice-panel.listening .mic-ring{background:var(--green)}
+.voice-info{flex:1;min-width:0;pointer-events:none}.mic-ring{pointer-events:none}
+.voice-status{font-size:12px;font-weight:600;color:#fff}
+.voice-hint{font-size:11px;color:#7C8FC9;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.voice-result{font-size:12px;color:#A0ADCC;margin-top:1px;font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+
+
+/* TYPE-TO-COMMAND */
+.cmd-bar{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.07);border-radius:12px;padding:8px 10px;margin-top:8px}
+.cmd-input{flex:1;background:transparent;border:none;outline:none;color:#fff;font-size:13px;font-family:inherit;caret-color:var(--green)}
+.cmd-input::placeholder{color:#6070A0}
+.cmd-send{background:var(--green);border:none;color:#fff;width:28px;height:28px;border-radius:8px;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.cmd-send:disabled{background:#3A4460;cursor:default}
+.cmd-response{font-size:12px;color:#7C9EE0;margin-top:6px;padding:0 2px;min-height:16px;line-height:1.4;display:none}
+.cmd-response.show{display:block}
+
+/* MIC BLOCKED MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:200;display:flex;align-items:flex-end;justify-content:center;padding-bottom:0;animation:fadeIn .2s}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{background:var(--surface);width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:24px 20px 36px;animation:slideUp .25s cubic-bezier(.4,0,.2,1)}
+@keyframes slideUp{from{transform:translateY(60px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal-handle{width:36px;height:4px;background:var(--border);border-radius:99px;margin:0 auto 18px}
+.modal-title{font-size:17px;font-weight:700;color:var(--ink);margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.modal-sub{font-size:13px;color:var(--ink2);margin-bottom:20px;line-height:1.5}
+.fix-step{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px;padding:12px;background:var(--surface2);border-radius:12px;border:1px solid var(--border)}
+.fix-num{width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.fix-text{font-size:13px;color:var(--ink);line-height:1.5}
+.fix-text b{color:var(--ink);font-weight:700}
+.fix-text small{display:block;color:var(--ink3);font-size:12px;margin-top:2px}
+.browser-tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.browser-tab{padding:5px 12px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface);font-size:12px;font-weight:600;color:var(--ink2);cursor:pointer}
+.browser-tab.active{background:var(--ink);color:#fff;border-color:transparent}
+.modal-close{width:100%;padding:13px;border-radius:12px;border:none;background:var(--ink);color:#fff;font-size:14px;font-weight:700;cursor:pointer;margin-top:6px}
+.modal-secondary{width:100%;padding:11px;border-radius:12px;border:1.5px solid var(--border);background:var(--surface);color:var(--ink2);font-size:14px;font-weight:600;cursor:pointer;margin-top:8px}
+
+/* NAV */
+.nav{display:flex;border-bottom:1px solid var(--border);background:var(--surface)}
+.nav-btn{flex:1;padding:13px 0;border:none;background:transparent;font-size:13px;font-weight:500;color:var(--ink3);cursor:pointer;border-bottom:2px solid transparent}
+.nav-btn.active{color:var(--ink);border-bottom-color:var(--ink);font-weight:700}
+
+/* MAIN */
+.main{padding:18px 18px 20px}
+.progress-row{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.progress-label{font-size:12px;color:var(--ink3);white-space:nowrap}
+.progress-bar{flex:1;height:6px;background:var(--border);border-radius:99px;overflow:hidden}
+.progress-fill{height:100%;background:var(--green);border-radius:99px;transition:width .4s}
+.section-label{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin:14px 0 8px;display:flex;align-items:center;gap:6px}
+.sec-dot{width:6px;height:6px;border-radius:50%}
+
+/* CARDS */
+.card{display:flex;align-items:flex-start;gap:11px;padding:13px 11px;border-radius:var(--radius);background:var(--surface2);margin-bottom:9px;position:relative;border:1px solid transparent}
+.card.done{opacity:.5}
+.card.missed{border-left:3px solid var(--red)}
+.missed-badge{position:absolute;top:8px;right:8px;font-size:10px;font-weight:700;background:var(--red-light);color:var(--red);padding:2px 7px;border-radius:99px}
+.check{width:22px;height:22px;border-radius:50%;border:2px solid var(--border);background:var(--surface);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff;font-weight:700;flex-shrink:0;margin-top:2px;transition:all .15s}
+.check.checked{background:var(--green);border-color:var(--green)}
+.card-body{flex:1;min-width:0}
+.card-title{font-size:14px;font-weight:600;color:var(--ink);margin-bottom:4px}
+.card-title.done{text-decoration:line-through;color:var(--ink3)}
+.card-meta{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.cat-dot{width:6px;height:6px;border-radius:50%;display:inline-block}
+.meta-text{font-size:11px;color:var(--ink3)}
+.meta-sep{color:var(--border);font-size:11px}
+.card-actions{display:flex;gap:2px;align-items:center;flex-shrink:0}
+.icon-btn{background:none;border:none;cursor:pointer;font-size:13px;padding:3px 5px;color:var(--ink3);border-radius:6px}
+.icon-btn:hover{background:var(--border)}
+
+/* FILTER */
+.filter-row{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+.chip{padding:5px 12px;border-radius:99px;border:1px solid var(--border);background:var(--surface);font-size:12px;font-weight:600;color:var(--ink2);cursor:pointer}
+
+/* FORM */
+.form-title{font-size:17px;font-weight:700;color:var(--ink);margin-bottom:10px}
+.flabel{font-size:11px;font-weight:600;color:var(--ink3);letter-spacing:.06em;text-transform:uppercase;margin-top:14px;margin-bottom:6px;display:block}
+input[type=text],input[type=time]{width:100%;padding:10px 13px;border-radius:10px;border:1.5px solid var(--border);font-size:14px;color:var(--ink);outline:none;background:var(--surface2);font-family:inherit}
+input[type=text]:focus,input[type=time]:focus{border-color:var(--green)}
+.pill-row{display:flex;gap:6px;flex-wrap:wrap}
+.pill{padding:6px 11px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface);font-size:12px;font-weight:600;color:var(--ink2);cursor:pointer}
+.pill.active{color:#fff;border-color:transparent}
+.form-actions{display:flex;gap:10px;margin-top:20px}
+.btn-secondary{padding:12px 16px;border-radius:12px;border:1.5px solid var(--border);background:var(--surface);color:var(--ink2);font-size:14px;font-weight:600;cursor:pointer}
+.btn-primary{flex:1;padding:12px;border-radius:12px;border:none;background:var(--ink);color:#fff;font-size:14px;font-weight:700;cursor:pointer}
+.btn-primary:disabled{opacity:.35;cursor:default}
+
+/* VOICE HELP */
+.voice-help{background:var(--surface2);border-radius:var(--radius);padding:14px;border:1px solid var(--border);margin-bottom:12px}
+.voice-help-title{font-size:12px;font-weight:700;color:var(--ink);margin-bottom:8px}
+.voice-cmd{display:flex;align-items:flex-start;gap:8px;margin-bottom:7px}
+.cmd-tag{font-size:11px;font-weight:700;background:var(--header);color:#fff;padding:2px 8px;border-radius:6px;white-space:nowrap;flex-shrink:0;font-family:monospace}
+.cmd-desc{font-size:12px;color:var(--ink2);line-height:1.4}
+.cmd-example{font-size:11px;color:var(--ink3);margin-top:2px;font-style:italic}
+
+
+/* WEATHER WIDGET */
+.weather-widget{position:relative;cursor:pointer;user-select:none}
+.weather-corner{display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+.weather-temp{font-size:18px;font-weight:800;color:#fff;line-height:1}
+.weather-desc{font-size:10px;color:#A0ADCC;text-align:right}
+.weather-icon{font-size:20px;line-height:1}
+
+/* WEATHER DROPDOWN */
+.weather-drop{position:absolute;top:calc(100% + 10px);right:0;width:260px;background:var(--surface);border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,.25);border:1px solid var(--border);z-index:100;overflow:hidden;animation:fadeDown .2s}
+@keyframes fadeDown{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+.weather-drop-header{background:var(--header);padding:14px;display:flex;align-items:center;justify-content:space-between}
+.weather-search-row{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--border);background:var(--surface2)}
+.weather-search-input{flex:1;padding:7px 10px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface);color:var(--ink);font-size:13px;outline:none;font-family:inherit}
+.weather-search-input:focus{border-color:var(--green)}
+.weather-search-btn{padding:7px 12px;border-radius:8px;border:none;background:var(--green);color:#fff;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.weather-location{font-size:12px;font-weight:700;color:#fff}
+.weather-updated{font-size:10px;color:#7C8FC9}
+.weather-today-big{display:flex;align-items:center;gap:12px;padding:14px;border-bottom:1px solid var(--border)}
+.weather-big-icon{font-size:40px;line-height:1}
+.weather-big-info{}
+.weather-big-temp{font-size:32px;font-weight:800;color:var(--ink);line-height:1}
+.weather-big-desc{font-size:13px;color:var(--ink2);margin-top:2px}
+.weather-big-meta{font-size:11px;color:var(--ink3);margin-top:4px}
+.weather-forecast{display:grid;grid-template-columns:repeat(3,1fr)}
+.forecast-day{padding:12px 8px;text-align:center;border-right:1px solid var(--border)}
+.forecast-day:last-child{border-right:none}
+.forecast-name{font-size:10px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+.forecast-icon{font-size:22px;margin-bottom:4px}
+.forecast-hi{font-size:13px;font-weight:700;color:var(--ink)}
+.forecast-lo{font-size:11px;color:var(--ink3)}
+.forecast-desc{font-size:10px;color:var(--ink3);margin-top:2px}
+.weather-loading{padding:20px;text-align:center;color:var(--ink3);font-size:13px}
+.weather-error{padding:14px;text-align:center;color:var(--red);font-size:12px}
+
+/* TOAST */
+.toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 18px;border-radius:99px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;z-index:999}
+.toast.show{opacity:1}
+
+/* FAB */
+.fab{position:fixed;bottom:28px;right:calc(50% - 216px);width:52px;height:52px;border-radius:50%;background:var(--ink);color:#fff;font-size:28px;border:none;cursor:pointer;box-shadow:0 4px 20px rgba(26,31,54,.3);display:flex;align-items:center;justify-content:center;z-index:50}
+@media(max-width:520px){.fab{right:20px}}
+.hidden{display:none!important}
+.empty{text-align:center;color:var(--ink3);font-size:14px;padding:40px 0;line-height:1.8}
+
+/* UNDO */
+.undo-bar{position:fixed;bottom:95px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 14px;border-radius:99px;font-size:13px;display:flex;align-items:center;gap:12px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;z-index:998}
+.undo-bar.show{opacity:1;pointer-events:auto}
+.undo-btn{background:var(--green);border:none;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-row">
+      <div>
+        <div class="header-label">Daily Reminders</div>
+        <div class="header-date" id="header-date"></div>
+      </div>
+      <div style="display:flex;align-items:flex-start;gap:8px">
+        <!-- WEATHER WIDGET -->
+        <div class="weather-widget" id="weather-widget" onclick="toggleWeatherDrop()">
+          <div class="weather-corner" id="weather-corner">
+            <div class="weather-icon" id="w-icon">⏳</div>
+            <div class="weather-temp" id="w-temp">--°</div>
+            <div class="weather-desc" id="w-desc">Loading…</div>
+          </div>
+          <!-- DROPDOWN -->
+          <div class="weather-drop hidden" id="weather-drop">
+            <div class="weather-drop-header">
+              <span class="weather-location" id="w-location">📍 Locating…</span>
+              <span class="weather-updated" id="w-updated"></span>
+            </div>
+            <div class="weather-search-row">
+              <input class="weather-search-input" id="city-input" type="text" placeholder="Enter city name e.g. London" autocomplete="off" onkeydown="if(event.key==='Enter')searchCity()"/>
+              <button class="weather-search-btn" onclick="searchCity()">Go</button>
+            </div>
+            <div id="weather-drop-body"><div class="weather-loading">⏳ Detecting your location…<br/><small style="color:var(--ink3)">Or type your city above</small></div></div>
+          </div>
+        </div>
+        <div class="hdr-btns">
+          <button class="hdr-btn" title="Voice help" onclick="switchView('help');event.stopPropagation()">❓</button>
+          <button class="hdr-btn" id="theme-btn" onclick="toggleTheme();event.stopPropagation()">🌙</button>
+        </div>
+      </div>
+    </div>
+    <div class="notif-bar">
+      <span>🔔</span>
+      <span class="notif-text" id="notif-text">Enable notifications</span>
+      <button class="notif-btn" id="notif-btn" onclick="requestNotif()">Enable</button>
+    </div>
+    <!-- VOICE PANEL -->
+    <div class="voice-panel" id="voice-panel" onclick="toggleVoice()">
+      <div class="mic-ring" id="mic-ring">🎙️</div>
+      <div class="voice-info">
+        <div class="voice-status" id="voice-status">Tap to speak a command</div>
+        <div class="voice-hint" id="voice-hint">"Add reminder…" · "Mark done…" · "Delete…"</div>
+        <div class="voice-result hidden" id="voice-result"></div>
+      </div>
+    </div>
+    <!-- TYPE-TO-COMMAND BAR -->
+    <div class="cmd-bar">
+      <input class="cmd-input" id="cmd-input" type="text" placeholder='Or type: "add reminder…" · "mark done…"' autocomplete="off" autocorrect="off" spellcheck="false" onkeydown="cmdKeyDown(event)" oninput="cmdInputChange()"/>
+      <button class="cmd-send" id="cmd-send" onclick="submitCmd()" disabled>➤</button>
+    </div>
+    <div class="cmd-response" id="cmd-response"></div>
+  </div>
+
+  <!-- NAV -->
+  <div class="nav">
+    <button class="nav-btn active" id="btn-today" onclick="switchView('today')">Today</button>
+    <button class="nav-btn" id="btn-all" onclick="switchView('all')">All</button>
+    <button class="nav-btn" id="btn-help" onclick="switchView('help')">🎙️ Help</button>
+  </div>
+
+  <!-- VIEWS -->
+  <div class="main">
+    <!-- TODAY -->
+    <div id="view-today">
+      <div class="progress-row">
+        <span class="progress-label" id="prog-label">0 / 0 done</span>
+        <div class="progress-bar"><div class="progress-fill" id="prog-fill" style="width:0%"></div></div>
+      </div>
+      <div id="today-list"></div>
+    </div>
+
+    <!-- ALL -->
+    <div id="view-all" class="hidden">
+      <div class="filter-row" id="filter-row"></div>
+      <div id="all-list"></div>
+    </div>
+
+    <!-- VOICE HELP -->
+    <div id="view-help" class="hidden">
+      <div style="font-size:16px;font-weight:700;color:var(--ink);margin-bottom:14px">🎙️ Voice Commands</div>
+      <div class="voice-help">
+        <div class="voice-help-title">➕ Add a reminder</div>
+        <div class="voice-cmd"><span class="cmd-tag">add reminder</span><div><div class="cmd-desc">Create a new reminder from speech</div><div class="cmd-example">"Add reminder drink water at 2pm every weekday"</div><div class="cmd-example">"Add reminder call dentist at 9am on Monday"</div></div></div>
+      </div>
+      <div class="voice-help">
+        <div class="voice-help-title">✅ Mark done</div>
+        <div class="voice-cmd"><span class="cmd-tag">mark done</span><div><div class="cmd-desc">Check off a reminder by name</div><div class="cmd-example">"Mark take vitamins done"</div><div class="cmd-example">"Mark standup as done"</div></div></div>
+        <div class="voice-cmd"><span class="cmd-tag">complete</span><div><div class="cmd-desc">Alternative phrasing</div><div class="cmd-example">"Complete morning standup"</div></div></div>
+      </div>
+      <div class="voice-help">
+        <div class="voice-help-title">🗑️ Delete</div>
+        <div class="voice-cmd"><span class="cmd-tag">delete</span><div><div class="cmd-desc">Remove a reminder by name</div><div class="cmd-example">"Delete call mom"</div></div></div>
+      </div>
+      <div class="voice-help">
+        <div class="voice-help-title">💤 Snooze</div>
+        <div class="voice-cmd"><span class="cmd-tag">snooze</span><div><div class="cmd-desc">Re-alert after N minutes</div><div class="cmd-example">"Snooze take vitamins 10 minutes"</div><div class="cmd-example">"Snooze standup 30"</div></div></div>
+      </div>
+      <div class="voice-help">
+        <div class="voice-help-title">🔍 Navigate</div>
+        <div class="voice-cmd"><span class="cmd-tag">show today</span><div><div class="cmd-desc">Switch to Today view</div></div></div>
+        <div class="voice-cmd"><span class="cmd-tag">show all</span><div><div class="cmd-desc">Switch to All Reminders</div></div></div>
+        <div class="voice-cmd"><span class="cmd-tag">show missed</span><div><div class="cmd-desc">Scroll to missed reminders</div></div></div>
+        <div class="voice-cmd"><span class="cmd-tag">list reminders</span><div><div class="cmd-desc">Read all today's reminders aloud</div></div></div>
+      </div>
+      <div class="voice-help">
+        <div class="voice-help-title">📋 List / Read</div>
+        <div class="voice-cmd"><span class="cmd-tag">what's next</span><div><div class="cmd-desc">Read your next upcoming reminder aloud</div></div></div>
+        <div class="voice-cmd"><span class="cmd-tag">how many left</span><div><div class="cmd-desc">Count remaining reminders today</div></div></div>
+      </div>
+      <p style="font-size:12px;color:var(--ink3);margin-top:14px;line-height:1.6">💡 Tap the microphone panel in the header or say any command above. The app uses fuzzy matching so approximate phrasing works too.</p>
+    </div>
+
+    <!-- FORM -->
+    <div id="view-form" class="hidden">
+      <div class="form-title" id="form-title">New reminder</div>
+      <label class="flabel">What to remember</label>
+      <input type="text" id="f-text" placeholder="e.g. Review meeting notes" oninput="validateForm()"/>
+      <label class="flabel">Time</label>
+      <input type="time" id="f-time" value="08:00"/>
+      <label class="flabel">Category</label>
+      <div class="pill-row" id="cat-pills"></div>
+      <label class="flabel">Repeat on</label>
+      <div class="pill-row" id="day-pills"></div>
+      <div class="form-actions">
+        <button class="btn-secondary" onclick="cancelForm()">Cancel</button>
+        <button class="btn-primary" id="save-btn" onclick="saveReminder()">Add reminder</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MIC BLOCKED MODAL -->
+<div class="modal-overlay hidden" id="mic-modal" onclick="closeMicModal(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">🎙️ Microphone Blocked</div>
+    <div class="modal-sub">Your browser has blocked mic access. Follow these steps to fix it:</div>
+    <div class="browser-tabs" id="browser-tabs">
+      <button class="browser-tab active" onclick="showBrowser('chrome',this)">Chrome</button>
+      <button class="browser-tab" onclick="showBrowser('firefox',this)">Firefox</button>
+      <button class="browser-tab" onclick="showBrowser('safari',this)">Safari</button>
+      <button class="browser-tab" onclick="showBrowser('edge',this)">Edge</button>
+    </div>
+
+    <div id="fix-chrome">
+      <div class="fix-step"><div class="fix-num">1</div><div class="fix-text">Click the <b>🔒 lock icon</b> in the address bar (left of the URL)<small>On Android: tap the lock icon → Permissions</small></div></div>
+      <div class="fix-step"><div class="fix-num">2</div><div class="fix-text">Find <b>Microphone</b> and change it to <b>Allow</b><small>If it says "Blocked", you must change it here — Chrome won't re-prompt</small></div></div>
+      <div class="fix-step"><div class="fix-num">3</div><div class="fix-text"><b>Refresh this page</b>, then tap the mic again<small>Chrome requires a page reload after changing permissions</small></div></div>
+      <div class="fix-step" style="background:var(--amber-light);border-color:var(--amber)"><div class="fix-num" style="background:var(--amber)">💡</div><div class="fix-text" style="color:var(--ink)">Still blocked? Go to <b>chrome://settings/content/microphone</b>, remove this site from the blocked list, then refresh.<small>Paste that address directly into the Chrome address bar</small></div></div>
+    </div>
+
+    <div id="fix-firefox" class="hidden">
+      <div class="fix-step"><div class="fix-num">1</div><div class="fix-text">Click the <b>🔒 lock icon</b> in the address bar</div></div>
+      <div class="fix-step"><div class="fix-num">2</div><div class="fix-text">Click <b>Connection Secure</b> → <b>More Information</b></div></div>
+      <div class="fix-step"><div class="fix-num">3</div><div class="fix-text">Go to <b>Permissions</b> tab → find <b>Use the Microphone</b> → uncheck "Block" → click <b>Allow</b></div></div>
+      <div class="fix-step"><div class="fix-num">4</div><div class="fix-text"><b>Refresh</b> the page and tap the mic again</div></div>
+    </div>
+
+    <div id="fix-safari" class="hidden">
+      <div class="fix-step"><div class="fix-num">1</div><div class="fix-text"><b>iPhone/iPad:</b> Go to <b>Settings → Safari → Microphone</b> → set to Allow<small>Then come back to Safari and reload the page</small></div></div>
+      <div class="fix-step"><div class="fix-num">2</div><div class="fix-text"><b>Mac:</b> Go to <b>System Settings → Privacy & Security → Microphone</b><small>Make sure Safari is toggled on</small></div></div>
+      <div class="fix-step"><div class="fix-num">3</div><div class="fix-text">Reload this page and tap the mic again</div></div>
+      <div class="fix-step" style="background:var(--red-light)"><div class="fix-num" style="background:var(--red)">⚠️</div><div class="fix-text">Note: Safari has limited voice recognition support. <b>Chrome on iOS</b> works better for this feature.</div></div>
+    </div>
+
+    <div id="fix-edge" class="hidden">
+      <div class="fix-step"><div class="fix-num">1</div><div class="fix-text">Click the <b>🔒 lock icon</b> in the address bar</div></div>
+      <div class="fix-step"><div class="fix-num">2</div><div class="fix-text">Find <b>Microphone</b> → change to <b>Allow</b></div></div>
+      <div class="fix-step"><div class="fix-num">3</div><div class="fix-text"><b>Refresh</b> the page and tap the mic again<small>Edge may also require: Settings → Cookies and site permissions → Microphone</small></div></div>
+    </div>
+
+    <button class="modal-close" onclick="closeMicModalBtn()">Got it — I'll fix it now</button>
+    <button class="modal-secondary" onclick="closeMicModalBtn()">Dismiss</button>
+  </div>
+</div>
+
+<button class="fab" id="fab" onclick="openAdd()">＋</button>
+<div class="undo-bar" id="undo-bar">
+  <span id="undo-msg">Deleted</span>
+  <button class="undo-btn" onclick="undoDelete()">Undo</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ── CONSTANTS ─────────────────────────────────────────────────
+const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const DAY_ALIASES={
+  sunday:"Sun",monday:"Mon",tuesday:"Tue",wednesday:"Wed",thursday:"Thu",friday:"Fri",saturday:"Sat",
+  sun:"Sun",mon:"Mon",tue:"Tue",tues:"Tue",wed:"Wed",thu:"Thu",thur:"Thu",thurs:"Thu",fri:"Fri",sat:"Sat"
+};
+const WEEKDAYS=["Mon","Tue","Wed","Thu","Fri"];
+const WEEKEND=["Sat","Sun"];
+const CATS=["Work","Health","Personal","Family"];
+const CAT_COLORS={Work:"#4A6FA5",Health:"#2EB87A",Personal:"#C47A3A",Family:"#8A4FA5"};
+const CAT_ALIASES={work:"Work",health:"Health",personal:"Personal",family:"Family",fitness:"Health",exercise:"Health"};
+const STORAGE_KEY="dr_voice_v1";
+const FIRED_KEY="dr_fired_v1";
+
+// ── STATE ─────────────────────────────────────────────────────
+let reminders=[];
+let currentView="today";
+let filterCat="All";
+let editId=null;
+let formDays=[];
+let formCat="Work";
+let undoStack=null,undoTimer=null;
+let darkMode=false;
+let recognition=null;
+
+const today=new Date();
+const todayName=DAYS[today.getDay()];
+const todayKey=today.toISOString().slice(0,10);
+
+const defaults=[
+  {id:1,text:"Morning standup",time:"09:00",days:["Mon","Tue","Wed","Thu","Fri"],category:"Work",done:false},
+  {id:2,text:"Take vitamins",time:"08:00",days:DAYS,category:"Health",done:false},
+  {id:3,text:"Call mom",time:"18:00",days:["Sun"],category:"Family",done:false},
+];
+
+// ── STORAGE ───────────────────────────────────────────────────
+function load(){try{const s=localStorage.getItem(STORAGE_KEY);reminders=s?JSON.parse(s):[...defaults.map(d=>({...d}))];}catch(e){reminders=defaults.map(d=>({...d}));}}
+function save(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(reminders));}catch(e){}}
+function getFired(){try{const s=localStorage.getItem(FIRED_KEY);const d=s?JSON.parse(s):{};return d[todayKey]||[];}catch(e){return[];}}
+function markFired(id){
+  try{
+    const d=JSON.parse(localStorage.getItem(FIRED_KEY)||"{}");
+    if(!d[todayKey])d[todayKey]=[];
+    if(!d[todayKey].includes(id))d[todayKey].push(id);
+    const keys=Object.keys(d).sort();
+    if(keys.length>5)keys.slice(0,keys.length-5).forEach(k=>delete d[k]);
+    localStorage.setItem(FIRED_KEY,JSON.stringify(d));
+  }catch(e){}
+}
+
+// ── THEME ─────────────────────────────────────────────────────
+function toggleTheme(){
+  darkMode=!darkMode;
+  document.documentElement.style.colorScheme=darkMode?"dark":"light";
+  document.getElementById("theme-btn").textContent=darkMode?"☀️":"🌙";
+  localStorage.setItem("dr_theme",darkMode?"dark":"light");
+}
+function loadTheme(){
+  const t=localStorage.getItem("dr_theme");
+  if(t==="dark"){darkMode=true;document.documentElement.style.colorScheme="dark";document.getElementById("theme-btn").textContent="☀️";}
+}
+
+// ── NOTIFICATIONS ─────────────────────────────────────────────
+function notifPerm(){return "Notification" in window?Notification.permission:"unsupported";}
+function updateNotifBar(){
+  const p=notifPerm();const t=document.getElementById("notif-text");const b=document.getElementById("notif-btn");
+  if(p==="granted"){t.textContent="Notifications on ✓";b.textContent="On";b.classList.add("off");b.disabled=true;}
+  else if(p==="denied"){t.textContent="Notifications blocked — enable in browser settings";b.textContent="Blocked";b.classList.add("off");b.disabled=true;}
+  else if(p==="unsupported"){t.textContent="Notifications not supported";b.textContent="N/A";b.classList.add("off");b.disabled=true;}
+  else{t.textContent="Enable notifications for alerts";b.classList.remove("off");b.disabled=false;}
+}
+async function requestNotif(){
+  if(!("Notification" in window))return;
+  await Notification.requestPermission();
+  updateNotifBar();
+  if(notifPerm()==="granted")showToast("Notifications enabled ✓");
+}
+function fireNotification(r,label=""){
+  if(notifPerm()!=="granted")return;
+  const n=new Notification((label||"🔔 ")+r.text,{body:`${r.category} · ${r.time}`,tag:"dr-"+r.id,requireInteraction:true});
+  n.onclick=()=>{window.focus();n.close();};
+}
+function toMins(t){const[h,m]=t.split(":").map(Number);return h*60+m;}
+function nowMins(){const n=new Date();return n.getHours()*60+n.getMinutes();}
+function padT(n){return String(n).padStart(2,"0");}
+function checkDue(){
+  const now=new Date();const ts=padT(now.getHours())+":"+padT(now.getMinutes());const dn=DAYS[now.getDay()];const fired=getFired();
+  reminders.forEach(r=>{
+    if(r.done||!r.days.includes(dn)||r.time!==ts||fired.includes(r.id))return;
+    markFired(r.id);fireNotification(r);
+  });
+}
+checkDue();setInterval(checkDue,30000);
+
+// ── SPEAK (TTS) ───────────────────────────────────────────────
+function speak(text){
+  if(!("speechSynthesis" in window))return;
+  window.speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.rate=1.05;u.pitch=1;
+  window.speechSynthesis.speak(u);
+}
+
+// ── VOICE RECOGNITION ─────────────────────────────────────────
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let recognizing=false;   // tracks actual SR state
+let finalTranscript=""; // accumulate across result events
+
+function setVoiceUI(listening,status,hint){
+  const panel=document.getElementById("voice-panel");
+  const ring=document.getElementById("mic-ring");
+  document.getElementById("voice-status").textContent=status;
+  document.getElementById("voice-hint").textContent=hint;
+  panel.classList.toggle("listening",listening);
+  ring.textContent=listening?"🔴":"🎙️";
+  if(!listening)document.getElementById("voice-result").classList.add("hidden");
+}
+
+function buildRecognition(){
+  if(!SR)return null;
+  const r=new SR();
+  r.continuous=false;
+  r.interimResults=true;
+  r.lang="en-US";
+  r.maxAlternatives=3;
+
+  r.onstart=()=>{
+    recognizing=true;
+    finalTranscript="";
+    setVoiceUI(true,"Listening…","Speak your command now");
+  };
+
+  r.onresult=e=>{
+    let interim="";
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal) finalTranscript+=e.results[i][0].transcript;
+      else interim+=e.results[i][0].transcript;
+    }
+    const display=(finalTranscript||interim).trim();
+    if(display){
+      document.getElementById("voice-result").textContent="Heard: "+display;
+      document.getElementById("voice-result").classList.remove("hidden");
+    }
+  };
+
+  r.onerror=e=>{
+    recognizing=false;
+    const msgs={
+      "not-allowed":"Microphone blocked — tap to see fix instructions",
+      "no-speech":"No speech detected — try again",
+      "network":"Network error — check connection",
+      "aborted":"Cancelled"
+    };
+    if(e.error==="not-allowed"){
+      setVoiceUI(false,"Microphone blocked 🔒","Tap here to see how to fix it");
+      document.getElementById("voice-panel").onclick=()=>{showMicBlockedModal();};
+      showMicBlockedModal();
+    } else {
+      setVoiceUI(false, msgs[e.error]||("Error: "+e.error), "Tap to try again");
+      showToast(msgs[e.error]||"Voice error: "+e.error);
+    }
+  };
+
+  r.onend=()=>{
+    recognizing=false;
+    // Process whatever we accumulated
+    const result=finalTranscript.trim();
+    if(result){
+      processVoiceCommand(result.toLowerCase());
+    } else {
+      setVoiceUI(false,"Tap to speak a command","\"Add reminder…\" · \"Mark done…\" · \"Delete…\"");
+    }
+  };
+
+  return r;
+}
+
+async function toggleVoice(){
+  if(!SR){showToast("Speech recognition not supported — try Chrome or Edge");return;}
+  if(recognizing){
+    recognition&&recognition.stop();
+    return;
+  }
+  // Request mic permission explicitly first (gives a better error message)
+  try{
+    await navigator.mediaDevices.getUserMedia({audio:true});
+  }catch(e){
+    setVoiceUI(false,"Microphone blocked 🔒","Tap here to see how to fix it");
+    document.getElementById("voice-panel").onclick=()=>{showMicBlockedModal();};
+    showMicBlockedModal();
+    return;
+  }
+  // Always create a fresh instance — reusing a stopped one fails in Chrome
+  document.getElementById('voice-panel').onclick=toggleVoice;
+  recognition=buildRecognition();
+  try{
+    recognition.start();
+  }catch(e){
+    showToast("Could not start: "+e.message);
+    setVoiceUI(false,"Tap to speak a command","");
+  }
+}
+
+// ── FUZZY MATCH ───────────────────────────────────────────────
+function fuzzyFind(query,list,key){
+  const q=query.toLowerCase();
+  // Exact contains first
+  let match=list.find(r=>(key?r[key]:r).toLowerCase().includes(q));
+  if(match)return match;
+  // Word overlap scoring
+  const qWords=q.split(/\s+/);
+  let best=null,bestScore=0;
+  list.forEach(r=>{
+    const name=(key?r[key]:r).toLowerCase();
+    const score=qWords.filter(w=>name.includes(w)).length/qWords.length;
+    if(score>bestScore){bestScore=score;best=r;}
+  });
+  return bestScore>=0.4?best:null;
+}
+
+// ── TIME PARSER ───────────────────────────────────────────────
+function parseTime(str){
+  // "2pm", "14:00", "2:30pm", "9 am", "noon", "midnight"
+  str=str.replace(/\s/g,"").toLowerCase();
+  if(str==="noon")return"12:00";
+  if(str==="midnight")return"00:00";
+  let m;
+  // 2:30pm / 14:30
+  m=str.match(/^(\d{1,2}):(\d{2})(am|pm)?$/);
+  if(m){
+    let h=+m[1],min=+m[2];
+    if(m[3]==="pm"&&h<12)h+=12;
+    if(m[3]==="am"&&h===12)h=0;
+    return padT(h)+":"+padT(min);
+  }
+  // 2pm / 14
+  m=str.match(/^(\d{1,2})(am|pm)?$/);
+  if(m){
+    let h=+m[1];
+    if(m[2]==="pm"&&h<12)h+=12;
+    if(m[2]==="am"&&h===12)h=0;
+    if(!m[2]&&h<7)h+=12; // assume pm for ambiguous low hours
+    return padT(h)+":00";
+  }
+  return null;
+}
+
+// ── DAYS PARSER ───────────────────────────────────────────────
+function parseDays(str){
+  str=str.toLowerCase();
+  if(/every\s*day|daily|all\s*week/.test(str))return[...DAYS];
+  if(/weekday|weekdays|work\s*day/.test(str))return[...WEEKDAYS];
+  if(/weekend/.test(str))return[...WEEKEND];
+  const found=[];
+  Object.entries(DAY_ALIASES).forEach(([alias,day])=>{
+    if(str.includes(alias)&&!found.includes(day))found.push(day);
+  });
+  return found.length?found:[todayName]; // default to today
+}
+
+// ── COMMAND PARSER ────────────────────────────────────────────
+function processVoiceCommand(raw){
+  const cmd=raw.toLowerCase().trim();
+  let response="";
+
+  // ─ NAVIGATE: show today ─
+  if(/\b(show|go\s*to|open)\s*(today|home)\b/.test(cmd)){
+    switchView("today");response="Showing today's reminders.";
+  }
+  // ─ NAVIGATE: show all ─
+  else if(/\b(show|go\s*to|open)\s*(all|everything|list)\b/.test(cmd)){
+    switchView("all");response="Showing all reminders.";
+  }
+  // ─ NAVIGATE: show missed ─
+  else if(/\b(show|find)\s*missed\b/.test(cmd)){
+    switchView("today");
+    setTimeout(()=>{const el=document.querySelector(".missed");if(el)el.scrollIntoView({behavior:"smooth"});},300);
+    response="Scrolling to missed reminders.";
+  }
+  // ─ NAVIGATE: help ─
+  else if(/\b(help|commands|what\s*can\s*you)\b/.test(cmd)){
+    switchView("help");response="Here are the available voice commands.";
+  }
+  // ─ LIST: what's next ─
+  else if(/\b(what'?s?\s*next|next\s*reminder|upcoming)\b/.test(cmd)){
+    const upcoming=reminders.filter(r=>r.days.includes(todayName)&&!r.done&&toMins(r.time)>=nowMins())
+      .sort((a,b)=>toMins(a.time)-toMins(b.time));
+    if(upcoming.length){
+      const n=upcoming[0];
+      response=`Next up: ${n.text} at ${n.time}.`;
+    }else{response="No more reminders for today.";}
+  }
+  // ─ LIST: how many left ─
+  else if(/\b(how\s*many|count)\s*(left|remaining|to\s*go)\b/.test(cmd)){
+    const left=reminders.filter(r=>r.days.includes(todayName)&&!r.done&&toMins(r.time)>=nowMins()).length;
+    response=left===0?"All done for today!":left===1?"Just 1 reminder left today.":`${left} reminders left today.`;
+  }
+  // ─ LIST: read all ─
+  else if(/\b(list|read\s*out|tell\s*me)\s*(all\s*)?(reminders|today)\b/.test(cmd)){
+    const list=reminders.filter(r=>r.days.includes(todayName)).sort((a,b)=>toMins(a.time)-toMins(b.time));
+    if(!list.length){response="No reminders today.";}
+    else{response="Today's reminders: "+list.map(r=>`${r.text} at ${r.time}`).join(", ")+".";}
+  }
+  // ─ MARK DONE ─
+  else if(/\b(mark|check|complete|finished?|done\s*with)\b/.test(cmd)){
+    // Extract name: everything after the verb keyword and before "done/as done/complete"
+    let name=cmd
+      .replace(/\b(mark|check|complete|finished?|done\s*with)\b/,"")
+      .replace(/\b(as\s*)?(done|complete|finished?)\b/,"")
+      .replace(/reminder/g,"").trim();
+    const r=fuzzyFind(name,reminders,"text");
+    if(r){
+      r.done=true;save();
+      if(currentView==="today")renderToday();else renderAll();
+      response=`Marked "${r.text}" as done.`;
+    }else{response=`Couldn't find a reminder matching "${name}".`;}
+  }
+  // ─ DELETE ─
+  else if(/\b(delete|remove|cancel)\s/.test(cmd)){
+    let name=cmd.replace(/\b(delete|remove|cancel)\b/,"").replace(/reminder/g,"").trim();
+    const r=fuzzyFind(name,reminders,"text");
+    if(r){
+      undoStack={item:{...r},idx:reminders.indexOf(r)};
+      reminders=reminders.filter(x=>x.id!==r.id);save();
+      if(currentView==="today")renderToday();else renderAll();
+      showUndoToast(`"${r.text}" deleted`);
+      response=`Deleted "${r.text}". Say undo to restore it.`;
+    }else{response=`Couldn't find "${name}".`;}
+  }
+  // ─ UNDO ─
+  else if(/\b(undo|restore|bring\s*back)\b/.test(cmd)){
+    if(undoStack){undoDelete();response="Restored.";}
+    else{response="Nothing to undo.";}
+  }
+  // ─ SNOOZE ─
+  else if(/\bsnooze\b/.test(cmd)){
+    const minsMatch=cmd.match(/(\d+)\s*(min|minute)?/);
+    const mins=minsMatch?+minsMatch[1]:10;
+    let name=cmd.replace(/\bsnooze\b/,"").replace(/\d+\s*(min|minutes?)?/g,"").trim();
+    const r=fuzzyFind(name,reminders,"text")||reminders.find(r=>r.days.includes(todayName)&&!r.done);
+    if(r){
+      setTimeout(()=>fireNotification(r,"⏰ Snoozed: "),mins*60*1000);
+      response=`Snoozed "${r.text}" for ${mins} minutes.`;
+    }else{response="No reminder found to snooze.";}
+  }
+  // ─ ADD REMINDER ─
+  else if(/\b(add|create|new|set|make)\s*(a\s*)?(reminder|alert|alarm)?\b/.test(cmd)){
+    // Strip the trigger phrase
+    let rest=cmd
+      .replace(/\b(add|create|new|set|make)\s*(a\s*)?(reminder|alert|alarm)?\s*(to\s*|for\s*)?/,"")
+      .trim();
+
+    // Extract time: look for "at X" or "at Xpm"
+    let time="08:00";
+    const timeMatch=rest.match(/\bat\s+([\d:apm]+(?:am|pm)?)/i);
+    if(timeMatch){
+      const parsed=parseTime(timeMatch[1]);
+      if(parsed)time=parsed;
+      rest=rest.replace(timeMatch[0],"").trim();
+    }
+
+    // Extract days
+    const days=parseDays(rest);
+    // Remove day words from the text
+    const dayWords=["every","day","daily","weekday","weekdays","weekend","sunday","monday","tuesday","wednesday","thursday","friday","saturday","sun","mon","tue","tues","wed","thu","thur","thurs","fri","sat","on","each","all","week"];
+    let text=rest.split(/\s+/).filter(w=>!dayWords.includes(w.toLowerCase())).join(" ").trim();
+    if(!text)text=rest;
+
+    // Detect category from keywords
+    let cat="Personal";
+    if(/\b(work|meeting|standup|call|email|office|project|task|report|deadline)\b/.test(text))cat="Work";
+    else if(/\b(vitamin|medicine|medication|exercise|gym|workout|run|walk|water|health|doctor|dentist)\b/.test(text))cat="Health";
+    else if(/\b(mom|dad|family|kids|child|son|daughter|wife|husband|parent)\b/.test(text))cat="Family";
+
+    if(text.length>1){
+      const newR={id:Date.now(),text:capitalize(text),time,days,category:cat,done:false};
+      reminders.push(newR);save();
+      if(currentView==="today")renderToday();else renderAll();
+      response=`Added: "${newR.text}" at ${time} on ${days.join(", ")}.`;
+    }else{
+      response="I didn't catch what to remind you about. Try again.";
+    }
+  }
+  // ─ UNKNOWN ─
+  else{
+    response=`I didn't understand "${raw}". Try: "add reminder", "mark done", "delete", or "show today".`;
+  }
+
+  // Show + speak response
+  if(response){
+    setVoiceUI(false,"✓ "+response.slice(0,50)+(response.length>50?"…":""),"Tap to speak again");
+    showToast(response.slice(0,80));
+    speak(response);
+    // Also update type-to-command response bar
+    showCmdResponse("✓ "+response);
+  }
+}
+
+function capitalize(s){return s.charAt(0).toUpperCase()+s.slice(1);}
+
+// ── MISSED ON OPEN ────────────────────────────────────────────
+function checkMissedOnOpen(){
+  if(notifPerm()!=="granted")return;
+  const fired=getFired();
+  reminders.filter(r=>r.days.includes(todayName)&&!r.done&&toMins(r.time)<nowMins()&&!fired.includes("missed-"+r.id))
+    .forEach(r=>{markFired("missed-"+r.id);fireNotification(r,"⚠️ Missed: ");});
+}
+
+// ── RENDER ────────────────────────────────────────────────────
+function isMissed(r){return r.days.includes(todayName)&&!r.done&&toMins(r.time)<nowMins();}
+
+function cardHTML(r,missed){
+  return`<div class="card${r.done?" done":""}${missed?" missed":""}" id="card-${r.id}">
+    ${missed&&!r.done?'<div class="missed-badge">Missed</div>':""}
+    <div class="check${r.done?" checked":""}" onclick="toggleDone(${r.id})">${r.done?"✓":""}</div>
+    <div class="card-body">
+      <div class="card-title${r.done?" done":""}">${r.text}</div>
+      <div class="card-meta">
+        <span class="cat-dot" style="background:${CAT_COLORS[r.category]||"#888"}"></span>
+        <span class="meta-text">${r.category}</span>
+        <span class="meta-sep">·</span>
+        <span class="meta-text">${r.time}</span>
+        <span class="meta-sep">·</span>
+        <span class="meta-text">${r.days.join(", ")}</span>
+      </div>
+    </div>
+    <div class="card-actions">
+      <button class="icon-btn" title="Snooze 10min" onclick="snoozeCard(${r.id})">💤</button>
+      <button class="icon-btn" onclick="openEdit(${r.id})">✎</button>
+      <button class="icon-btn" style="color:var(--red)" onclick="deleteReminder(${r.id})">✕</button>
+    </div>
+  </div>`;
+}
+
+function snoozeCard(id){
+  const r=reminders.find(x=>x.id===id);if(!r)return;
+  setTimeout(()=>fireNotification(r,"⏰ Snoozed: "),10*60*1000);
+  showToast(`Snoozed "${r.text}" 10 min ⏱`);
+}
+
+function renderToday(){
+  const list=reminders.filter(r=>r.days.includes(todayName)).sort((a,b)=>toMins(a.time)-toMins(b.time));
+  const done=list.filter(r=>r.done).length;
+  document.getElementById("prog-label").textContent=done+" / "+list.length+" done";
+  document.getElementById("prog-fill").style.width=list.length?(done/list.length*100)+"%":"0%";
+  const missed=list.filter(isMissed);const upcoming=list.filter(r=>!isMissed(r));
+  let html="";
+  if(missed.length){html+=`<div class="section-label"><span class="sec-dot" style="background:var(--red)"></span>Missed</div>`+missed.map(r=>cardHTML(r,true)).join("");}
+  if(upcoming.length){
+    if(missed.length)html+=`<div class="section-label"><span class="sec-dot" style="background:var(--green)"></span>Upcoming</div>`;
+    html+=upcoming.map(r=>cardHTML(r,false)).join("");
+  }
+  if(!list.length)html='<div class="empty">No reminders today.<br/>Tap + or say "Add reminder…"</div>';
+  document.getElementById("today-list").innerHTML=html;
+}
+
+function renderAll(){
+  const fr=document.getElementById("filter-row");
+  fr.innerHTML=["All",...CATS].map(c=>{
+    const active=filterCat===c;
+    return`<button class="chip" style="background:${active?(c==="All"?"var(--ink)":CAT_COLORS[c]):"var(--surface)"};color:${active?"#fff":"var(--ink2)"};border-color:${active?"transparent":"var(--border)"}" onclick="setFilter('${c}')">${c}</button>`;
+  }).join("");
+  const list=reminders.filter(r=>filterCat==="All"||r.category===filterCat).sort((a,b)=>toMins(a.time)-toMins(b.time));
+  document.getElementById("all-list").innerHTML=list.length?list.map(r=>cardHTML(r,false)).join(""):'<div class="empty">No reminders yet. Tap + to add one.</div>';
+}
+
+// ── ACTIONS ───────────────────────────────────────────────────
+function toggleDone(id){const r=reminders.find(x=>x.id===id);if(r){r.done=!r.done;save();}if(currentView==="today")renderToday();else renderAll();}
+function setFilter(c){filterCat=c;renderAll();}
+
+function deleteReminder(id){
+  const idx=reminders.findIndex(r=>r.id===id);if(idx<0)return;
+  undoStack={item:{...reminders[idx]},idx};
+  reminders.splice(idx,1);save();
+  if(currentView==="today")renderToday();else renderAll();
+  showUndoToast(`"${undoStack.item.text}" deleted`);
+}
+function showUndoToast(msg){
+  const b=document.getElementById("undo-bar");document.getElementById("undo-msg").textContent=msg;
+  b.classList.add("show");if(undoTimer)clearTimeout(undoTimer);
+  undoTimer=setTimeout(()=>{b.classList.remove("show");undoStack=null;},5000);
+}
+function undoDelete(){
+  if(!undoStack)return;clearTimeout(undoTimer);
+  reminders.splice(undoStack.idx,0,undoStack.item);save();undoStack=null;
+  document.getElementById("undo-bar").classList.remove("show");
+  if(currentView==="today")renderToday();else renderAll();
+  showToast("Restored ✓");
+}
+
+// ── FORM ──────────────────────────────────────────────────────
+function validateForm(){document.getElementById("save-btn").disabled=!document.getElementById("f-text").value.trim()||formDays.length===0;}
+function openAdd(){
+  editId=null;formDays=[];formCat="Work";
+  document.getElementById("f-text").value="";document.getElementById("f-time").value="08:00";
+  document.getElementById("form-title").textContent="New reminder";
+  document.getElementById("save-btn").textContent="Add reminder";document.getElementById("save-btn").disabled=true;
+  renderPills();switchView("form");
+}
+function openEdit(id){
+  const r=reminders.find(x=>x.id===id);if(!r)return;
+  editId=id;formDays=[...r.days];formCat=r.category;
+  document.getElementById("f-text").value=r.text;document.getElementById("f-time").value=r.time;
+  document.getElementById("form-title").textContent="Edit reminder";
+  document.getElementById("save-btn").textContent="Save changes";document.getElementById("save-btn").disabled=false;
+  renderPills();switchView("form");
+}
+function renderPills(){
+  document.getElementById("cat-pills").innerHTML=CATS.map(c=>{
+    const a=formCat===c;
+    return`<button class="pill${a?" active":""}" style="${a?"background:"+CAT_COLORS[c]+";border-color:transparent":""}" onclick="selectCat('${c}')">${c}</button>`;
+  }).join("");
+  document.getElementById("day-pills").innerHTML=DAYS.map(d=>{
+    const a=formDays.includes(d);
+    return`<button class="pill${a?" active":""}" style="${a?"background:var(--ink);border-color:transparent;color:#fff":""}" onclick="toggleDay('${d}')">${d}</button>`;
+  }).join("");
+}
+function selectCat(c){formCat=c;renderPills();}
+function toggleDay(d){formDays.includes(d)?formDays.splice(formDays.indexOf(d),1):formDays.push(d);renderPills();validateForm();}
+function saveReminder(){
+  const text=document.getElementById("f-text").value.trim();const time=document.getElementById("f-time").value;
+  if(!text||formDays.length===0)return;
+  if(editId!==null){const r=reminders.find(x=>x.id===editId);if(r){r.text=text;r.time=time;r.days=[...formDays];r.category=formCat;}showToast("Updated ✓");}
+  else{reminders.push({id:Date.now(),text,time,days:[...formDays],category:formCat,done:false});showToast("Added ✓");}
+  save();switchView("today");
+}
+function cancelForm(){switchView("today");}
+
+// ── TOAST ─────────────────────────────────────────────────────
+function showToast(msg){
+  const t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"),2200);
+}
+
+// ── VIEW SWITCH ───────────────────────────────────────────────
+function switchView(v){
+  currentView=v;
+  ["today","all","help","form"].forEach(x=>document.getElementById("view-"+x).classList.toggle("hidden",x!==v));
+  ["today","all","help"].forEach(x=>{const b=document.getElementById("btn-"+x);if(b)b.classList.toggle("active",x===v);});
+  document.getElementById("fab").classList.toggle("hidden",v==="form");
+  if(v==="today")renderToday();
+  if(v==="all")renderAll();
+}
+
+
+
+// ── TYPE-TO-COMMAND ───────────────────────────────────────────
+function cmdInputChange(){
+  const val=document.getElementById("cmd-input").value.trim();
+  document.getElementById("cmd-send").disabled=!val;
+}
+
+function cmdKeyDown(e){
+  if(e.key==="Enter")submitCmd();
+}
+
+function submitCmd(){
+  const input=document.getElementById("cmd-input");
+  const val=input.value.trim();
+  if(!val)return;
+  input.value="";
+  document.getElementById("cmd-send").disabled=true;
+  // Show what was typed briefly
+  showCmdResponse("⏳ "+val);
+  // Process exactly like voice
+  processVoiceCommand(val.toLowerCase());
+}
+
+function showCmdResponse(msg){
+  const el=document.getElementById("cmd-response");
+  el.textContent=msg;
+  el.classList.add("show");
+  clearTimeout(el._t);
+  el._t=setTimeout(()=>el.classList.remove("show"),4000);
+}
+
+// ── MIC BLOCKED MODAL ─────────────────────────────────────────
+function detectBrowser(){
+  const ua=navigator.userAgent;
+  if(/Edg\//.test(ua))return"edge";
+  if(/Firefox\//.test(ua))return"firefox";
+  if(/Safari\//.test(ua)&&!/Chrome/.test(ua))return"safari";
+  return"chrome";
+}
+
+function showMicBlockedModal(){
+  const modal=document.getElementById("mic-modal");
+  modal.classList.remove("hidden");
+  // Auto-select detected browser tab
+  const browser=detectBrowser();
+  const tabs=document.querySelectorAll(".browser-tab");
+  tabs.forEach(t=>t.classList.remove("active"));
+  const activeTab=document.querySelector(`.browser-tab[onclick*="${browser}"]`);
+  if(activeTab)activeTab.classList.add("active");
+  ["chrome","firefox","safari","edge"].forEach(b=>{
+    document.getElementById("fix-"+b).classList.toggle("hidden",b!==browser);
+  });
+}
+
+function showBrowser(browser,btn){
+  document.querySelectorAll(".browser-tab").forEach(t=>t.classList.remove("active"));
+  btn.classList.add("active");
+  ["chrome","firefox","safari","edge"].forEach(b=>{
+    document.getElementById("fix-"+b).classList.toggle("hidden",b!==browser);
+  });
+}
+
+function closeMicModal(e){
+  if(e.target===document.getElementById("mic-modal"))closeMicModalBtn();
+}
+function closeMicModalBtn(){
+  document.getElementById("mic-modal").classList.add("hidden");
+}
+
+
+// ── WEATHER ───────────────────────────────────────────────────
+let weatherData=null;
+let weatherDropOpen=false;
+
+const WMO_CODES={
+  0:{label:"Clear sky",icon:"☀️"},
+  1:{label:"Mainly clear",icon:"🌤️"},
+  2:{label:"Partly cloudy",icon:"⛅"},
+  3:{label:"Overcast",icon:"☁️"},
+  45:{label:"Foggy",icon:"🌫️"},
+  48:{label:"Icy fog",icon:"🌫️"},
+  51:{label:"Light drizzle",icon:"🌦️"},
+  53:{label:"Drizzle",icon:"🌦️"},
+  55:{label:"Heavy drizzle",icon:"🌧️"},
+  61:{label:"Light rain",icon:"🌧️"},
+  63:{label:"Rain",icon:"🌧️"},
+  65:{label:"Heavy rain",icon:"🌧️"},
+  71:{label:"Light snow",icon:"🌨️"},
+  73:{label:"Snow",icon:"❄️"},
+  75:{label:"Heavy snow",icon:"❄️"},
+  80:{label:"Rain showers",icon:"🌦️"},
+  81:{label:"Showers",icon:"🌧️"},
+  82:{label:"Heavy showers",icon:"⛈️"},
+  95:{label:"Thunderstorm",icon:"⛈️"},
+  96:{label:"Thunderstorm",icon:"⛈️"},
+  99:{label:"Thunderstorm",icon:"⛈️"},
+};
+
+function wmoInfo(code){
+  return WMO_CODES[code]||{label:"Unknown",icon:"🌡️"};
+}
+
+function dayName(dateStr){
+  const d=new Date(dateStr);const names=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  return names[d.getDay()];
+}
+
+// Real Markham weather baked in as fallback (updated June 13, 2026)
+const MARKHAM_STATIC={
+  location:"Markham, Ontario, Canada",
+  updated:"Jun 13, 2026",
+  current:{temp:28,code:2,wind:11,humidity:64},
+  daily:[
+    {date:"2026-06-13",code:2,hi:28,lo:16,label:"Mix of sun & cloud"},
+    {date:"2026-06-14",code:80,hi:28,lo:15,label:"40% Chance of showers"},
+    {date:"2026-06-15",code:95,hi:20,lo:8,label:"Showers or thunderstorms"},
+    {date:"2026-06-16",code:0,hi:20,lo:9,label:"Sunny"},
+  ]
+};
+
+async function fetchWeatherByCoords(lat,lon,locationName){
+  try{
+    const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weathercode,windspeed_10m,relative_humidity_2m&daily=weathercode,temperature_2m_max,temperature_2m_min&temperature_unit=celsius&wind_speed_unit=kmh&timezone=auto&forecast_days=4`;
+    const res=await fetch(url);
+    if(!res.ok)throw new Error("API error");
+    const d=await res.json();
+    weatherData={
+      location:locationName,
+      updated:"Live",
+      current:{
+        temp:Math.round(d.current.temperature_2m),
+        code:d.current.weathercode,
+        wind:Math.round(d.current.windspeed_10m),
+        humidity:d.current.relative_humidity_2m,
+      },
+      daily:d.daily.time.map((date,i)=>({
+        date,
+        code:d.daily.weathercode[i],
+        hi:Math.round(d.daily.temperature_2m_max[i]),
+        lo:Math.round(d.daily.temperature_2m_min[i]),
+        label:wmoInfo(d.daily.weathercode[i]).label
+      }))
+    };
+    localStorage.setItem("dr_weather_city",JSON.stringify({lat,lon,name:locationName}));
+    renderWeatherCorner();
+    renderWeatherDrop();
+  }catch(e){
+    // Silently fall back — static data already showing
+    console.log("Live weather unavailable, showing cached data");
+  }
+}
+
+async function searchCity(){
+  const input=document.getElementById("city-input");
+  const city=input.value.trim();
+  if(!city)return;
+  document.getElementById("weather-drop-body").innerHTML=`<div class="weather-loading">⏳ Searching for "${city}"…</div>`;
+  try{
+    const geo=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`);
+    const gd=await geo.json();
+    if(!gd.results||!gd.results.length){
+      document.getElementById("weather-drop-body").innerHTML=`<div class="weather-error">City "${city}" not found. Try a different spelling.</div>`;
+      return;
+    }
+    const r=gd.results[0];
+    const name=r.name+(r.country?", "+r.country:"");
+    document.getElementById("w-location").textContent="📍 "+name;
+    await fetchWeatherByCoords(r.latitude,r.longitude,name);
+    input.value="";
+  }catch(e){
+    document.getElementById("weather-drop-body").innerHTML=`<div class="weather-error">Search failed. Check your connection and try again.</div>`;
+  }
+}
+
+async function fetchWeather(){
+  // Always show static Markham data immediately — no loading delay
+  weatherData={...MARKHAM_STATIC};
+  document.getElementById("w-location").textContent="📍 "+MARKHAM_STATIC.location;
+  renderWeatherCorner();
+  renderWeatherDrop();
+
+  // Then try to fetch live data in background
+  try{
+    const saved=localStorage.getItem("dr_weather_city");
+    if(saved){
+      const{lat,lon,name}=JSON.parse(saved);
+      fetchWeatherByCoords(lat,lon,name);
+      return;
+    }
+  }catch(e){}
+  // Default: try live Markham
+  fetchWeatherByCoords(43.8561,-79.3370,"Markham, Ontario, Canada");
+}
+
+function renderWeatherCorner(){
+  if(!weatherData)return;
+  const {temp,code}=weatherData.current;
+  const info=wmoInfo(code);
+  document.getElementById("w-icon").textContent=info.icon;
+  document.getElementById("w-temp").textContent=temp+"°";
+  document.getElementById("w-desc").textContent=info.label;
+}
+
+function renderWeatherDrop(){
+  if(!weatherData)return;
+  const {location,current,daily}=weatherData;
+  document.getElementById("w-location").textContent="📍 "+location;
+  document.getElementById("w-updated").textContent="Updated now";
+
+  const todayInfo=wmoInfo(current.code);
+  const forecastDays=daily.slice(1,4); // next 3 days
+
+  document.getElementById("weather-drop-body").innerHTML=`
+    <div class="weather-today-big">
+      <div class="weather-big-icon">${todayInfo.icon}</div>
+      <div class="weather-big-info">
+        <div class="weather-big-temp">${current.temp}°C</div>
+        <div class="weather-big-desc">${todayInfo.label}</div>
+        <div class="weather-big-meta">💨 ${current.wind} km/h &nbsp;·&nbsp; 💧 ${current.humidity}%</div>
+      </div>
+    </div>
+    <div class="weather-forecast">
+      ${forecastDays.map(d=>{
+        const info=wmoInfo(d.code);
+        return`<div class="forecast-day">
+          <div class="forecast-name">${dayName(d.date)}</div>
+          <div class="forecast-icon">${info.icon}</div>
+          <div class="forecast-hi">${d.hi}°</div>
+          <div class="forecast-lo">${d.lo}°</div>
+          <div class="forecast-desc">${d.label||info.label}</div>
+        </div>`;
+      }).join("")}
+    </div>
+  `;
+  // Show updated time
+  document.getElementById("w-updated").textContent=weatherData.updated||"";
+}
+
+function toggleWeatherDrop(){
+  const drop=document.getElementById("weather-drop");
+  weatherDropOpen=!weatherDropOpen;
+  drop.classList.toggle("hidden",!weatherDropOpen);
+  if(weatherDropOpen&&!weatherData)fetchWeather();
+}
+
+// Close weather drop when clicking outside
+document.addEventListener("click",e=>{
+  if(weatherDropOpen&&!document.getElementById("weather-widget").contains(e.target)){
+    document.getElementById("weather-drop").classList.add("hidden");
+    weatherDropOpen=false;
+  }
+});
+
+// ── INIT ──────────────────────────────────────────────────────
+document.getElementById("header-date").textContent=today.toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"});
+load();loadTheme();updateNotifBar();checkMissedOnOpen();renderToday();
+fetchWeather();
+
+// Check if speech supported
+if(!SR){
+  document.getElementById("voice-status").textContent="Voice not supported in this browser";
+  document.getElementById("voice-panel").style.opacity="0.5";
+  document.getElementById("voice-panel").style.pointerEvents="none";
+}
+</script>
+</body>
+</html>
